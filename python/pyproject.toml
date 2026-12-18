@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gridkit"
+version = "0.1.0"
+description = "Pure hexagonal spatial grid library for city cells, quadrants, rings, and polygons (JS/Python parity)."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gridkit = ["cities.json"]
