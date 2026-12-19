@@ -5,16 +5,16 @@ When one has to change, it is written here with the day it went live, so old row
 
 ## 1. Kolkata East (v0.3.0)
 
-**Live since:** _fill in at rollout (IST)_
+**Live since:** 19-12-2026 17:02 IST (all 7 services on 0.3.0; first 15:28)
 
 | Service | Live on 0.3.0 since (IST) |
 |---|---|
-| lsp-api-middleware (writes pickup/drop grid of order requests) | |
-| lsp-client-node-js | |
-| lsp-agent-dispatch-manager | |
+| lsp-api-middleware (writes pickup/drop grid of order requests) | 19-12-2026 16:51 |
+| lsp-client-node-js | 19-12-2026 17:01 |
+| lsp-agent-dispatch-manager | 19-12-2026 16:44 |
 | lsp-agent-location-stream | 19-12-2026 15:28 |
-| lsp-oms-service | |
-| cancel-service-lsp | |
+| lsp-oms-service | 19-12-2026 17:01 |
+| cancel-service-lsp | 19-12-2026 17:02 |
 | ship-client | 19-12-2026 15:32 |
 | utility-apis jobs (own grid copy, still write the old IDs) | not moved |
 
