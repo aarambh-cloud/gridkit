@@ -1,6 +1,6 @@
 {
   "name": "gridkit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Pure hexagonal spatial grid library for city cells, quadrants, rings, and polygons (JS/Python parity).",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",

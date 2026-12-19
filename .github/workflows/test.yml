@@ -1,0 +1,35 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: City data is synced into both packages
+        run: |
+          python scripts/sync_cities.py
+          git diff --exit-code
+      - name: Python tests
+        run: python -m unittest discover -s python/tests -p "test_*.py"
+        env:
+          PYTHONPATH: python/src
+      - name: Node build and tests
+        working-directory: node
+        run: |
+          npm install --no-audit --no-fund --no-package-lock
+          npm run build
+          npm test

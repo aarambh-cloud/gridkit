@@ -1,3 +1,6 @@
+/** A coordinate: a number, or plain decimal text such as "12.97". */
+export type Coord = number | string;
+
 export interface LatLng {
   lat: number;
   lng: number;

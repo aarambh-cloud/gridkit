@@ -22,24 +22,24 @@ flowchart LR
 
 ## Install
 
-Current release: **`v0.2.0`**
+Current release: **`v0.3.0`**
 
 ### Python (`pip`)
 
 ```bash
-pip install "gridkit @ https://github.com/aarambh-cloud/gridkit/releases/download/v0.2.0/gridkit-0.2.0-py3-none-any.whl"
+pip install "gridkit @ https://github.com/aarambh-cloud/gridkit/releases/download/v0.3.0/gridkit-0.3.0-py3-none-any.whl"
 ```
 
 Or from the tagged source tarball:
 
 ```bash
-pip install "gridkit @ https://github.com/aarambh-cloud/gridkit/archive/refs/tags/v0.2.0.tar.gz#subdirectory=python"
+pip install "gridkit @ https://github.com/aarambh-cloud/gridkit/archive/refs/tags/v0.3.0.tar.gz#subdirectory=python"
 ```
 
 ### Node / TypeScript (`npm`)
 
 ```bash
-npm install "https://github.com/aarambh-cloud/gridkit/releases/download/v0.2.0/gridkit-0.2.0.tgz"
+npm install "https://github.com/aarambh-cloud/gridkit/releases/download/v0.3.0/gridkit-0.3.0.tgz"
 ```
 
 Works out of the box in CommonJS (`require("gridkit")`) and ESM (`import { getCell } from "gridkit"`).
@@ -97,7 +97,7 @@ Every function and constant is mirrored 1:1 with identical return shapes, status
 | `get_cell_center(cell_id)` | `getCellCenter(cellId)` | `{ lat, lng } \| null` |
 | `get_cell_polygon(cell_id)` | `getCellPolygon(cellId)` | `[number, number][] \| null` (6 hex vertices) |
 | `compute_ring_count(radius_meters)` | `computeRingCount(radiusMeters)` | `number` |
-| `get_ring_cells(cell_id, k=1)` | `getRingCells(cellId, k = 1)` | `string[]` (Chebyshev block, same quadrant) |
+| `get_ring_cells(cell_id, k=1)` | `getRingCells(cellId, k = 1)` | `string[]` (block of real cells, k each way, crosses quadrants) |
 | `get_neighbor_cells(cell_id, rings=2, strip_hyphens=False)` | `getNeighborCells(cellId, rings = 2, stripHyphens = false)` | `string[]` (true hex neighbors, crosses quadrants) |
 
 > **Rule:** Service-specific legacy names (e.g. `getAgentCityCode`, `getCityCodeFromGPS`, `getNeighboringCells`, `trueCityCode`) belong in a thin local shim inside the consuming service — never inside `gridkit`.
@@ -122,13 +122,13 @@ Every function and constant is mirrored 1:1 with identical return shapes, status
 
 | Service | Language | Version | Integration |
 |---|---|---|---|
-| `ship-client` | Python | `v0.1.0` | Direct imports (`gridkit`) |
-| `cancel-service-lsp` | Node (ESM, TS 6) | `v0.2.0` | Direct import (`getCityCode`) |
-| `lsp-api-middleware` | Node (CJS, TS 4.5) | `v0.2.0` | Direct imports (`getCityCode`, `getCellId`) |
-| `lsp-oms-service` | Node (CJS, TS 4.9) | `v0.2.0` | Thin `grid.util.ts` shim (`trueCityCode` + warn logs) |
-| `lsp-agent-location-stream` | Node (CJS, TS 6) | `v0.2.0` | Thin `grid.util.ts` shim (`stripHyphens: true`) |
-| `lsp-agent-dispatch-manager` | Node (CJS, TS 4.9) | `v0.2.0` | Thin `grid.util.ts` shim |
-| `lsp-client-node-js` | Node (CJS, TS 4.9) | `v0.2.0` | Thin `grid.util.ts` shim (`number[][]` polygon type) |
+| `ship-client` | Python | `v0.3.0` | Direct imports (`gridkit`) |
+| `cancel-service-lsp` | Node (ESM, TS 6) | `v0.3.0` | Direct import (`getCityCode`) |
+| `lsp-api-middleware` | Node (CJS, TS 4.5) | `v0.3.0` | Direct imports (`getCityCode`, `getCellId`) |
+| `lsp-oms-service` | Node (CJS, TS 4.9) | `v0.3.0` | Thin `grid.util.ts` shim (`trueCityCode` + warn logs) |
+| `lsp-agent-location-stream` | Node (CJS, TS 6) | `v0.3.0` | Thin `grid.util.ts` shim (`stripHyphens: true`) |
+| `lsp-agent-dispatch-manager` | Node (CJS, TS 4.9) | `v0.3.0` | Thin `grid.util.ts` shim |
+| `lsp-client-node-js` | Node (CJS, TS 4.9) | `v0.3.0` | Thin `grid.util.ts` shim (`number[][]` polygon type) |
 | `utility-apis` | Python | Pending | Planned migration (3 active `grid_util.py` jobs) |
 
 ## Repository Layout

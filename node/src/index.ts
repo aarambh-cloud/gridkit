@@ -26,6 +26,7 @@ export type {
   CellResult,
   CityConfig,
   CitySummary,
+  Coord,
   GridConstants,
   LatLng,
   QuadrantConfig,
@@ -33,4 +34,4 @@ export type {
   VisualBarrier,
 } from "./types.js";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";

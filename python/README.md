@@ -9,7 +9,7 @@ Single source of truth: `../data/cities.json` (synced into `src/gridkit/cities.j
 ## JS / Python Parity
 
 - Rounding uses `_js_round(x)` (`floor(x) + 1 if x - floor(x) >= 0.5 else floor(x)`), matching JavaScript `Math.round(x)` for all finite floats including `0.49999999999999994` and negative `.5` values.
-- `get_neighbor_cells` snaps through `get_cell_center` so odd-column offsets (`ODD_OF`) are exact (fixes the offset approximation in older `getNeighboringCells`).
+- `get_neighbor_cells` and `get_ring_cells` step on whole lattice positions, so quadrant lines, odd columns and city edges never lose a cell.
 - `get_cell` is always null-safe on out-of-bounds or invalid coordinates.
 
 ## Public API
@@ -29,7 +29,7 @@ Single source of truth: `../data/cities.json` (synced into `src/gridkit/cities.j
 | `get_cell_center(cell_id)` | `{lat, lng}` or `None` |
 | `get_cell_polygon(cell_id)` | 6 `[[lat, lng], ...]` vertices or `None` |
 | `compute_ring_count(radius_meters)` | `int` |
-| `get_ring_cells(cell_id, k=1)` | `list[str]` (same-quadrant Chebyshev block) |
+| `get_ring_cells(cell_id, k=1)` | `list[str]` (block of real cells, `k` each way, crosses quadrants) |
 | `get_neighbor_cells(cell_id, rings=2, strip_hyphens=False)` | `list[str]` (cross-quadrant geometric hex neighbors) |
 
 ## Run Tests

@@ -1,5 +1,5 @@
 import { CITY_CONFIGS, getCityCodeFromPrefix } from "./config.js";
-import type { CellResult, CityConfig, GridConstants, LatLng, RegionResult } from "./types.js";
+import type { CellResult, CityConfig, Coord, GridConstants, LatLng, RegionResult } from "./types.js";
 
 export const METERS_PER_DEGREE_LAT = 111320.0;
 
@@ -22,8 +22,12 @@ function roundDecimals(x: number, decimals = 6): number {
   return r === 0 ? 0 : r;
 }
 
-function isValidCoord(lat: number, lng: number): boolean {
-  return typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng);
+const DECIMAL_TEXT = /^[ \t\r\n]*[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?[ \t\r\n]*$/;
+
+/** A finite number, or plain decimal text such as "12.97", as a number; anything else is null. */
+function toCoord(x: unknown): number | null {
+  const n = typeof x === "string" && DECIMAL_TEXT.test(x) ? Number(x) : x;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
 }
 
 function inBbox(lat: number, lng: number, gc: GridConstants): boolean {
@@ -57,23 +61,25 @@ function pad2(n: number): string {
  * falls back to scanning all configured cities.
  */
 export function detectCity(
-  lat: number,
-  lng: number,
+  lat: Coord,
+  lng: Coord,
   cityCode?: string | null
 ): [string, CityConfig] | null {
-  if (!isValidCoord(lat, lng)) return null;
+  const la = toCoord(lat);
+  const ln = toCoord(lng);
+  if (la === null || ln === null) return null;
 
   if (cityCode !== null && cityCode !== undefined && cityCode !== "") {
     const key = String(cityCode);
     const cfg = CITY_CONFIGS[key];
-    if (cfg && inBbox(lat, lng, cfg.grid_constants)) {
+    if (cfg && inBbox(la, ln, cfg.grid_constants)) {
       return [key, cfg];
     }
   }
 
   for (const key of Object.keys(CITY_CONFIGS)) {
     const cfg = CITY_CONFIGS[key];
-    if (inBbox(lat, lng, cfg.grid_constants)) {
+    if (inBbox(la, ln, cfg.grid_constants)) {
       return [key, cfg];
     }
   }
@@ -84,7 +90,7 @@ export function detectCity(
 /**
  * Return the STD city code (e.g. '080') containing (lat, lng), or null.
  */
-export function getCityCode(lat: number, lng: number): string | null {
+export function getCityCode(lat: Coord, lng: Coord): string | null {
   const found = detectCity(lat, lng);
   return found ? found[0] : null;
 }
@@ -125,46 +131,18 @@ export function isPointInPolygon(
   return inside;
 }
 
-/**
- * Resolve (lat, lng) to a hex cell record.
- *
- * Always null-safe; never throws on out-of-bounds coordinates.
- * Returns: { cellId, quadrant, cityCode, status }
- */
-export function getCell(
-  lat: number,
-  lng: number,
-  cityCode?: string | null
-): CellResult {
-  if (!isValidCoord(lat, lng)) {
-    return {
-      cellId: null,
-      quadrant: null,
-      cityCode: null,
-      status: "Invalid Coordinates",
-    };
-  }
+/** Centre of the hex at lattice column ci, row ri. */
+function latticePoint(gc: GridConstants, ci: number, ri: number): [number, number] {
+  return [
+    gc.LAT_MIN + ri * gc.ROW_SP + (ci % 2 !== 0 ? gc.ODD_OF : 0.0),
+    gc.LNG_MIN + ci * gc.COL_SP,
+  ];
+}
 
-  const found = detectCity(lat, lng, cityCode);
-  if (!found) {
-    return {
-      cellId: null,
-      quadrant: null,
-      cityCode: null,
-      status: "Out of Bounds (No City Found)",
-    };
-  }
-
-  const [code, cfg] = found;
+/** Cell record of the hex at lattice column ci, row ri of a city. */
+function cellAt(code: string, cfg: CityConfig, ci: number, ri: number): CellResult {
   const gc = cfg.grid_constants;
-
-  const ci = jsRound((lng - gc.LNG_MIN) / gc.COL_SP);
-  const isOdd = ci % 2 !== 0;
-  const latAdj = lat - (isOdd ? gc.ODD_OF : 0.0);
-  const ri = jsRound((latAdj - gc.LAT_MIN) / gc.ROW_SP);
-
-  const clng = gc.LNG_MIN + ci * gc.COL_SP;
-  const clat = gc.LAT_MIN + ri * gc.ROW_SP + (isOdd ? gc.ODD_OF : 0.0);
+  const [clat, clng] = latticePoint(gc, ci, ri);
 
   if (!inBbox(clat, clng, gc)) {
     return {
@@ -206,11 +184,54 @@ export function getCell(
 }
 
 /**
+ * Resolve (lat, lng) to a hex cell record.
+ *
+ * Always null-safe; never throws. Coordinates may be numbers or plain decimal text ("12.97").
+ * Returns: { cellId, quadrant, cityCode, status }
+ */
+export function getCell(
+  lat: Coord,
+  lng: Coord,
+  cityCode?: string | null
+): CellResult {
+  const la = toCoord(lat);
+  const ln = toCoord(lng);
+  if (la === null || ln === null) {
+    return {
+      cellId: null,
+      quadrant: null,
+      cityCode: null,
+      status: "Invalid Coordinates",
+    };
+  }
+
+  const found = detectCity(la, ln, cityCode);
+  if (!found) {
+    return {
+      cellId: null,
+      quadrant: null,
+      cityCode: null,
+      status: "Out of Bounds (No City Found)",
+    };
+  }
+
+  const [code, cfg] = found;
+  const gc = cfg.grid_constants;
+
+  const ci = jsRound((ln - gc.LNG_MIN) / gc.COL_SP);
+  const isOdd = ci % 2 !== 0;
+  const latAdj = la - (isOdd ? gc.ODD_OF : 0.0);
+  const ri = jsRound((latAdj - gc.LAT_MIN) / gc.ROW_SP);
+
+  return cellAt(code, cfg, ci, ri);
+}
+
+/**
  * Shortcut returning only the cell ID string (e.g. 'BLR-NE-0412'), or null.
  */
 export function getCellId(
-  lat: number,
-  lng: number,
+  lat: Coord,
+  lng: Coord,
   cityCode?: string | null
 ): string | null {
   return getCell(lat, lng, cityCode).cellId;
@@ -219,12 +240,12 @@ export function getCellId(
 /**
  * Return { cityCode: '080', regionCode: 'BLRNE' } for (lat, lng), or null.
  */
-export function getRegion(lat: number, lng: number): RegionResult | null {
+export function getRegion(lat: Coord, lng: Coord): RegionResult | null {
   const found = detectCity(lat, lng);
   if (!found) return null;
   const [code, cfg] = found;
   for (const quad of cfg.quadrants) {
-    if (isPointInPolygon([lat, lng], quad.polygon)) {
+    if (isPointInPolygon([Number(lat), Number(lng)], quad.polygon)) {
       return {
         cityCode: code,
         regionCode: `${cfg.prefix}${quad.code}`,
@@ -235,9 +256,13 @@ export function getRegion(lat: number, lng: number): RegionResult | null {
 }
 
 /**
- * Inverse of getCellId: snapped lattice centre { lat, lng }, or null.
+ * Lattice position of a cell ID. The row/col in the ID rounds away the odd-column
+ * offset, so look around the approximate position for the hex that has this ID;
+ * an ID no hex has keeps the approximate position.
  */
-export function getCellCenter(cellId: string | null | undefined): LatLng | null {
+function locateCell(
+  cellId: string | null | undefined
+): { code: string; cfg: CityConfig; ci: number; ri: number; lat: number; lng: number } | null {
   const parsed = parseCellId(cellId);
   if (!parsed) return null;
   const [prefix, quadCode, row, col] = parsed;
@@ -250,28 +275,29 @@ export function getCellCenter(cellId: string | null | undefined): LatLng | null 
   const gc = cfg.grid_constants;
   const approxLat = quad.origin.lat + row * gc.ROW_SP;
   const approxLng = quad.origin.lng + col * gc.COL_SP;
-  const ci = jsRound((approxLng - gc.LNG_MIN) / gc.COL_SP);
+  const ci0 = jsRound((approxLng - gc.LNG_MIN) / gc.COL_SP);
+  const rowIn = (c: number) =>
+    jsRound((approxLat - (c % 2 !== 0 ? gc.ODD_OF : 0.0) - gc.LAT_MIN) / gc.ROW_SP);
 
   for (const dc of [0, -1, 1]) {
-    const c = ci + dc;
-    const isOdd = c % 2 !== 0;
-    const clng = gc.LNG_MIN + c * gc.COL_SP;
-    const ri = jsRound((approxLat - (isOdd ? gc.ODD_OF : 0.0) - gc.LAT_MIN) / gc.ROW_SP);
+    const ci = ci0 + dc;
     for (const dr of [0, -1, 1]) {
-      const clat = gc.LAT_MIN + (ri + dr) * gc.ROW_SP + (isOdd ? gc.ODD_OF : 0.0);
-      if (getCellId(clat, clng, code) === cellId) {
-        return {
-          lat: roundDecimals(clat, 6),
-          lng: roundDecimals(clng, 6),
-        };
+      const ri = rowIn(ci) + dr;
+      if (cellAt(code, cfg, ci, ri).cellId === cellId) {
+        const [lat, lng] = latticePoint(gc, ci, ri);
+        return { code, cfg, ci, ri, lat, lng };
       }
     }
   }
+  return { code, cfg, ci: ci0, ri: rowIn(ci0), lat: approxLat, lng: approxLng };
+}
 
-  return {
-    lat: roundDecimals(approxLat, 6),
-    lng: roundDecimals(approxLng, 6),
-  };
+/**
+ * Inverse of getCellId: snapped lattice centre { lat, lng }, or null.
+ */
+export function getCellCenter(cellId: string | null | undefined): LatLng | null {
+  const at = locateCell(cellId);
+  return at && { lat: roundDecimals(at.lat, 6), lng: roundDecimals(at.lng, 6) };
 }
 
 /**
@@ -306,33 +332,33 @@ export function computeRingCount(radiusMeters: number | null | undefined): numbe
 }
 
 /**
- * Chebyshev (2k+1)x(2k+1) block of cell IDs within the same quadrant.
+ * Block of cells around cellId: k columns and k rows each way, across quadrant
+ * borders, real cells only, cellId first. Neighbouring columns sit half a row off,
+ * so they reach k and a half rows: the block is the same distance up and down.
  */
 export function getRingCells(cellId: string, k = 1): string[] {
-  const parsed = parseCellId(cellId);
-  if (!parsed) return [cellId];
-  const [prefix, quadCode, row, col] = parsed;
-  const code = getCityCodeFromPrefix(prefix);
-  if (!code) return [cellId];
-  const cfg = CITY_CONFIGS[code];
-  if (!cfg.quadrants.some((q) => q.code === quadCode)) return [cellId];
+  const at = locateCell(cellId);
+  if (!at) return [cellId];
+  const { code, cfg, ci, ri } = at;
 
-  const cellIds: string[] = [];
-  for (let dr = -k; dr <= k; dr++) {
-    for (let dc = -k; dc <= k; dc++) {
-      const r = row + dr;
-      const c = col + dc;
-      if (r < 0 || c < 0) continue;
-      cellIds.push(`${prefix}-${quadCode}-${pad2(r)}${pad2(c)}`);
+  const up = ci % 2 !== 0 ? 1 : 0;
+  const cellIds = new Set<string>([cellId]);
+  for (let dc = -k; dc <= k; dc++) {
+    const sameHeight = dc % 2 === 0;
+    const from = sameHeight ? -k : up - 1 - k;
+    const to = sameHeight ? k : up + k;
+    for (let dr = from; dr <= to; dr++) {
+      const id = cellAt(code, cfg, ci + dc, ri + dr).cellId;
+      if (id) cellIds.add(id);
     }
   }
-  return cellIds;
+  return [...cellIds];
 }
 
 /**
  * Geometric hex neighbors around cellId, crossing quadrant boundaries cleanly.
  *
- * Uses the snapped true cell center (so odd-column offsets are exact).
+ * Steps on lattice positions, so cells on a city edge are never lost to rounding.
  * Supports rings=0 (center only), rings=1 (center + 6), rings=2 (center + 18).
  * Set stripHyphens=true for legacy Redis key format (e.g. 'BLRNE0412').
  */
@@ -342,64 +368,38 @@ export function getNeighborCells(
   stripHyphens = false
 ): string[] {
   const fmt = stripHyphens ? (s: string) => s.replace(/-/g, "") : (s: string) => s;
-  const parsed = parseCellId(cellId);
-  if (!parsed) return cellId ? [fmt(cellId)] : [];
-  const prefix = parsed[0];
-  const code = getCityCodeFromPrefix(prefix);
-  if (!code) return [fmt(cellId)];
+  const at = locateCell(cellId);
+  if (!at) return cellId ? [fmt(cellId)] : [];
+  const { code, cfg, ci, ri } = at;
 
-  const center = getCellCenter(cellId);
-  if (!center) return [fmt(cellId)];
-
-  const gc = CITY_CONFIGS[code].grid_constants;
-  const clat = center.lat;
-  const clng = center.lng;
-  const colSp = gc.COL_SP;
-  const rowSp = gc.ROW_SP;
-  const oddOf = gc.ODD_OF;
-
-  const offsets: Array<[number, number]> = [];
+  // [column step, row step]. A neighbouring column sits half a row higher or lower.
+  const up = ci % 2 !== 0 ? 1 : 0;
+  const down = up - 1;
+  const steps: Array<[number, number]> = [];
   if (rings >= 1) {
-    offsets.push(
-      [rowSp, 0.0],
-      [-rowSp, 0.0],
-      [oddOf, colSp],
-      [-oddOf, colSp],
-      [oddOf, -colSp],
-      [-oddOf, -colSp]
-    );
+    steps.push([0, 1], [0, -1], [1, up], [1, down], [-1, up], [-1, down]);
   }
   if (rings >= 2) {
-    const row15 = rowSp + oddOf;
-    const col2 = colSp * 2.0;
-    const row2 = rowSp * 2.0;
-    offsets.push(
-      [row2, 0.0],
-      [-row2, 0.0],
-      [0.0, col2],
-      [0.0, -col2],
-      [row15, colSp],
-      [-row15, colSp],
-      [row15, -colSp],
-      [-row15, -colSp],
-      [rowSp, col2],
-      [-rowSp, col2],
-      [rowSp, -col2],
-      [-rowSp, -col2]
+    steps.push(
+      [0, 2],
+      [0, -2],
+      [2, 0],
+      [-2, 0],
+      [1, up + 1],
+      [1, down - 1],
+      [-1, up + 1],
+      [-1, down - 1],
+      [2, 1],
+      [2, -1],
+      [-2, 1],
+      [-2, -1]
     );
   }
 
-  const ordered: string[] = [fmt(cellId)];
-  const seen = new Set<string>(ordered);
-  for (const [dlat, dlng] of offsets) {
-    const res = getCell(clat + dlat, clng + dlng, code);
-    if (res.status === "Success" && res.cellId) {
-      const cid = fmt(res.cellId);
-      if (!seen.has(cid)) {
-        seen.add(cid);
-        ordered.push(cid);
-      }
-    }
+  const ordered = new Set<string>([fmt(cellId)]);
+  for (const [dc, dr] of steps) {
+    const id = cellAt(code, cfg, ci + dc, ri + dr).cellId;
+    if (id) ordered.add(fmt(id));
   }
-  return ordered;
+  return [...ordered];
 }

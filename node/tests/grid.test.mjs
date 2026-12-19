@@ -41,6 +41,27 @@ test("canonical cities.json is synced byte-for-byte", () => {
   const canonical = fs.readFileSync(path.join(repoRoot, "data", "cities.json"), "utf8");
   const nodeCopy = fs.readFileSync(path.join(repoRoot, "node", "src", "cities.json"), "utf8");
   assert.equal(nodeCopy, canonical);
+  // The build reads citiesData.ts, not cities.json: check what is really shipped.
+  assert.deepEqual(esmGridkit.CITY_CONFIGS, JSON.parse(canonical));
+});
+
+// Answers frozen from the pre-gridkit service code. A failure here means live cell IDs
+// would change: edit the file only for a data change that is meant to move cells.
+test("golden answers from the old service code", () => {
+  const golden = JSON.parse(fs.readFileSync(path.join(repoRoot, "tests", "golden.json"), "utf8"));
+  for (const [lat, lng, city, cell, region] of golden.points) {
+    const at = `${lat},${lng}`;
+    assert.equal(esmGridkit.getCityCode(lat, lng), city, at);
+    assert.equal(esmGridkit.getCellId(lat, lng), cell, at);
+    assert.equal(esmGridkit.getRegion(lat, lng)?.regionCode ?? null, region, at);
+  }
+  for (const c of golden.cells) {
+    assert.deepEqual(esmGridkit.getCellCenter(c.id), c.center, c.id);
+    assert.deepEqual(esmGridkit.getNeighborCells(c.id, 1).sort(), c.n1, c.id);
+    assert.deepEqual(esmGridkit.getNeighborCells(c.id, 2).sort(), c.n2, c.id);
+    assert.deepEqual(esmGridkit.getRingCells(c.id, 1).sort(), c.r1, c.id);
+    assert.deepEqual(esmGridkit.getRingCells(c.id, 3).sort(), c.r3, c.id);
+  }
 });
 
 test("all 11 cities loaded and metadata preserved", () => {
@@ -130,7 +151,7 @@ test("rings and neighbors match expected counts and hyphen option", () => {
   assert.ok(blr);
   const ring1 = esmGridkit.getRingCells(blr, 1);
   assert.ok(ring1.includes(blr));
-  assert.equal(ring1.length, 9);
+  assert.equal(ring1.length, 11); // 3 rows + 2 neighbouring columns of 4
 
   const n0 = esmGridkit.getNeighborCells(blr, 0);
   const n1 = esmGridkit.getNeighborCells(blr, 1);
@@ -145,6 +166,29 @@ test("rings and neighbors match expected counts and hyphen option", () => {
   assert.equal(n2Flat.length, 19);
   assert.equal(n2Flat[0], blr.replace(/-/g, ""));
   assert.ok(n2Flat.every((cid) => !cid.includes("-")));
+});
+
+// Same rule in Python and Node: numbers or plain decimal text, nothing else.
+test("coordinate input: text accepted, junk rejected", () => {
+  const cases = JSON.parse(fs.readFileSync(path.join(repoRoot, "tests", "coords.json"), "utf8"));
+  for (const [lat, lng] of cases.accept) {
+    const at = JSON.stringify([lat, lng]);
+    assert.deepEqual(esmGridkit.getCell(lat, lng), esmGridkit.getCell(12.9716, 77.5946), at);
+    assert.equal(esmGridkit.getCityCode(lat, lng), "080", at);
+    assert.deepEqual(esmGridkit.getRegion(lat, lng), esmGridkit.getRegion(12.9716, 77.5946), at);
+  }
+  for (const [lat, lng] of [...cases.reject, [undefined, 77.5946]]) {
+    const at = JSON.stringify([lat, lng]);
+    assert.equal(esmGridkit.getCell(lat, lng).status, "Invalid Coordinates", at);
+    assert.equal(esmGridkit.getCityCode(lat, lng), null, at);
+    assert.equal(esmGridkit.getRegion(lat, lng), null, at);
+  }
+  for (const cell of cases.badCellIds) {
+    assert.equal(esmGridkit.getCellCenter(cell), null, cell);
+    assert.equal(esmGridkit.getCellPolygon(cell), null, cell);
+    assert.deepEqual(esmGridkit.getRingCells(cell, 1), [cell], cell);
+    assert.deepEqual(esmGridkit.getNeighborCells(cell, 1), cell ? [cell] : [], cell);
+  }
 });
 
 test("exact parity with Python gridkit across all 11 cities (11k+ points)", () => {

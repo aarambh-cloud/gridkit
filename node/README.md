@@ -7,7 +7,7 @@ Ships dual CommonJS + ESM + TypeScript declarations (compatible with TypeScript 
 ## Install (from GitHub Release)
 
 ```bash
-npm install "https://github.com/aarambh-cloud/gridkit/releases/download/v0.2.0/gridkit-0.2.0.tgz"
+npm install "https://github.com/aarambh-cloud/gridkit/releases/download/v0.3.0/gridkit-0.3.0.tgz"
 ```
 
 ## API Parity (Python ↔ Node)

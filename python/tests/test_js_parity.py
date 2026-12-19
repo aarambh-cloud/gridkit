@@ -126,8 +126,7 @@ class TestJsParity(unittest.TestCase):
                 mismatches += 1
         self.assertEqual(mismatches, 0, f"{mismatches} cell mismatches across {len(points)} points")
 
-    def test_parity_against_live_dispatch_ts_source(self):
-        # Also sanity-check cities.json matches the repo file that owns Mandya (08232).
+    def test_bundled_cities_match_canonical_file(self):
         cities_path = pathlib.Path(gridkit.__file__).parent / "cities.json"
         canonical_path = pathlib.Path(__file__).resolve().parents[2] / "data" / "cities.json"
         self.assertEqual(cities_path.read_text(encoding="utf-8"), canonical_path.read_text(encoding="utf-8"))

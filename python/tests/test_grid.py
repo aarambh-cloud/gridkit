@@ -118,7 +118,7 @@ class TestGridkit(unittest.TestCase):
         blr = gridkit.get_cell_id(12.9716, 77.5946)
         ring1 = gridkit.get_ring_cells(blr, 1)
         self.assertIn(blr, ring1)
-        self.assertEqual(len(ring1), 9)
+        self.assertEqual(len(ring1), 11)  # 3 rows + 2 neighbouring columns of 4
 
         # Geometric neighbors (center + 6 ring-1 = 7, center + 18 ring-2 = 19)
         n0 = gridkit.get_neighbor_cells(blr, rings=0)

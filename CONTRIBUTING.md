@@ -47,8 +47,11 @@ No math or library code needs to change.
    - `COL_SP`, `ROW_SP`, `ODD_OF` must match existing cities (same global hex cell size).
    - `prefix` must be unique across all cities (3 uppercase letters).
    - Every quadrant `polygon` must be a closed ring (first point == last point) in `[lat, lng]` order.
+   - A quadrant's `origin` must sit at or below its polygon's lowest `lat` and lowest `lng`; otherwise several hexes get the same ID (the tests catch this).
    - `visual_barriers`, `name`, `state`, `S_LAT`, `S_LNG` are optional metadata.
    - **Never** edit `python/src/gridkit/cities.json`, `node/src/cities.json`, or `node/src/citiesData.ts` directly.
+
+   - **Never change the IDs of an existing city** (prefix, quadrant code, `origin`, polygon, grid constants) without an entry in `ID_CHANGES.md`: what changed, the day it went live, and how to repair old rows.
 
 2. **Sync data into both packages:**
 

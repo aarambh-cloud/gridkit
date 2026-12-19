@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import Any, Sequence
 
 from .config import CITY_CONFIGS, get_city_code_from_prefix
@@ -32,11 +33,18 @@ def _round_decimals(x: float, decimals: int = 6) -> float:
     return _js_round(x * scale) / scale
 
 
-def _is_valid_coord(lat: float, lng: float) -> bool:
+_DECIMAL_TEXT = re.compile(r"[ \t\r\n]*[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?[ \t\r\n]*")
+
+
+def _to_coord(x: Any) -> float | None:
+    """A finite number, or plain decimal text such as "12.97", as a float; anything else is None."""
+    if isinstance(x, (bool, bytes, bytearray)) or (isinstance(x, str) and not _DECIMAL_TEXT.fullmatch(x)):
+        return None
     try:
-        return math.isfinite(float(lat)) and math.isfinite(float(lng))
-    except (TypeError, ValueError):
-        return False
+        n = float(x)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return n if math.isfinite(n) else None
 
 
 def _in_bbox(lat: float, lng: float, gc: dict[str, Any]) -> bool:
@@ -46,6 +54,9 @@ def _in_bbox(lat: float, lng: float, gc: dict[str, Any]) -> bool:
     )
 
 
+_ROW_COL = re.compile(r"[0-9]{4}")
+
+
 def _parse_cell_id(cell_id: str | None) -> tuple[str, str, int, int] | None:
     if not cell_id or not isinstance(cell_id, str):
         return None
@@ -53,19 +64,14 @@ def _parse_cell_id(cell_id: str | None) -> tuple[str, str, int, int] | None:
     if len(parts) < 3:
         return None
     prefix, quad_code, row_col = parts[0], parts[1], parts[2]
-    if len(row_col) < 4:
+    if not _ROW_COL.match(row_col):
         return None
-    try:
-        row = int(row_col[0:2], 10)
-        col = int(row_col[2:4], 10)
-    except ValueError:
-        return None
-    return prefix, quad_code, row, col
+    return prefix, quad_code, int(row_col[0:2]), int(row_col[2:4])
 
 
 def detect_city(
-    lat: float,
-    lng: float,
+    lat: float | str,
+    lng: float | str,
     city_code: str | None = None,
 ) -> tuple[str, dict[str, Any]] | None:
     """Find (city_code, config) whose bounding box contains (lat, lng).
@@ -73,10 +79,9 @@ def detect_city(
     If city_code is supplied, checks that city first as a fast path, then
     falls back to scanning all configured cities.
     """
-    if not _is_valid_coord(lat, lng):
+    lat_f, lng_f = _to_coord(lat), _to_coord(lng)
+    if lat_f is None or lng_f is None:
         return None
-    lat_f = float(lat)
-    lng_f = float(lng)
 
     if city_code is not None:
         key = str(city_code)
@@ -91,7 +96,7 @@ def detect_city(
     return None
 
 
-def get_city_code(lat: float, lng: float) -> str | None:
+def get_city_code(lat: float | str, lng: float | str) -> str | None:
     """Return the STD city code (e.g. '080') containing (lat, lng), or None."""
     found = detect_city(lat, lng)
     return found[0] if found else None
@@ -130,45 +135,18 @@ def is_point_in_polygon(
     return inside
 
 
-def get_cell(
-    lat: float,
-    lng: float,
-    city_code: str | None = None,
-) -> dict[str, str | None]:
-    """Resolve (lat, lng) to a hex cell record.
+def _lattice_point(gc: dict[str, Any], ci: int, ri: int) -> tuple[float, float]:
+    """Centre of the hex at lattice column ci, row ri."""
+    return (
+        gc["LAT_MIN"] + ri * gc["ROW_SP"] + (gc["ODD_OF"] if ci % 2 else 0.0),
+        gc["LNG_MIN"] + ci * gc["COL_SP"],
+    )
 
-    Always null-safe; never raises on out-of-bounds coordinates.
-    Returns: {"cellId": str | None, "quadrant": str | None, "cityCode": str | None, "status": str}
-    """
-    if not _is_valid_coord(lat, lng):
-        return {
-            "cellId": None,
-            "quadrant": None,
-            "cityCode": None,
-            "status": "Invalid Coordinates",
-        }
-    lat_f = float(lat)
-    lng_f = float(lng)
 
-    found = detect_city(lat_f, lng_f, city_code=city_code)
-    if not found:
-        return {
-            "cellId": None,
-            "quadrant": None,
-            "cityCode": None,
-            "status": "Out of Bounds (No City Found)",
-        }
-
-    code, cfg = found
+def _cell_at(code: str, cfg: dict[str, Any], ci: int, ri: int) -> dict[str, str | None]:
+    """Cell record of the hex at lattice column ci, row ri of a city."""
     gc = cfg["grid_constants"]
-
-    ci = _js_round((lng_f - gc["LNG_MIN"]) / gc["COL_SP"])
-    is_odd = (ci % 2) != 0
-    lat_adj = lat_f - (gc["ODD_OF"] if is_odd else 0.0)
-    ri = _js_round((lat_adj - gc["LAT_MIN"]) / gc["ROW_SP"])
-
-    clng = gc["LNG_MIN"] + ci * gc["COL_SP"]
-    clat = gc["LAT_MIN"] + ri * gc["ROW_SP"] + (gc["ODD_OF"] if is_odd else 0.0)
+    clat, clng = _lattice_point(gc, ci, ri)
 
     if not _in_bbox(clat, clng, gc):
         return {
@@ -205,16 +183,55 @@ def get_cell(
     }
 
 
+def get_cell(
+    lat: float | str,
+    lng: float | str,
+    city_code: str | None = None,
+) -> dict[str, str | None]:
+    """Resolve (lat, lng) to a hex cell record.
+
+    Always null-safe; never raises. Coordinates may be numbers or plain decimal text ("12.97").
+    Returns: {"cellId": str | None, "quadrant": str | None, "cityCode": str | None, "status": str}
+    """
+    lat_f, lng_f = _to_coord(lat), _to_coord(lng)
+    if lat_f is None or lng_f is None:
+        return {
+            "cellId": None,
+            "quadrant": None,
+            "cityCode": None,
+            "status": "Invalid Coordinates",
+        }
+
+    found = detect_city(lat_f, lng_f, city_code=city_code)
+    if not found:
+        return {
+            "cellId": None,
+            "quadrant": None,
+            "cityCode": None,
+            "status": "Out of Bounds (No City Found)",
+        }
+
+    code, cfg = found
+    gc = cfg["grid_constants"]
+
+    ci = _js_round((lng_f - gc["LNG_MIN"]) / gc["COL_SP"])
+    is_odd = (ci % 2) != 0
+    lat_adj = lat_f - (gc["ODD_OF"] if is_odd else 0.0)
+    ri = _js_round((lat_adj - gc["LAT_MIN"]) / gc["ROW_SP"])
+
+    return _cell_at(code, cfg, ci, ri)
+
+
 def get_cell_id(
-    lat: float,
-    lng: float,
+    lat: float | str,
+    lng: float | str,
     city_code: str | None = None,
 ) -> str | None:
     """Shortcut returning only the cell ID string (e.g. 'BLR-NE-0412'), or None."""
     return get_cell(lat, lng, city_code=city_code)["cellId"]
 
 
-def get_region(lat: float, lng: float) -> dict[str, str] | None:
+def get_region(lat: float | str, lng: float | str) -> dict[str, str] | None:
     """Return {'cityCode': '080', 'regionCode': 'BLRNE'} for (lat, lng), or None."""
     found = detect_city(lat, lng)
     if not found:
@@ -230,8 +247,13 @@ def get_region(lat: float, lng: float) -> dict[str, str] | None:
     return None
 
 
-def get_cell_center(cell_id: str | None) -> dict[str, float] | None:
-    """Inverse of get_cell_id: snapped lattice centre {'lat', 'lng'}, or None."""
+def _locate_cell(cell_id: str | None) -> tuple[str, dict[str, Any], int, int, float, float] | None:
+    """Lattice position of a cell ID: (code, cfg, ci, ri, lat, lng), or None.
+
+    The row/col in the ID rounds away the odd-column offset, so look around the
+    approximate position for the hex that has this ID; an ID no hex has keeps
+    the approximate position.
+    """
     parsed = _parse_cell_id(cell_id)
     if not parsed:
         return None
@@ -247,31 +269,26 @@ def get_cell_center(cell_id: str | None) -> dict[str, float] | None:
     gc = cfg["grid_constants"]
     approx_lat = quad["origin"]["lat"] + row * gc["ROW_SP"]
     approx_lng = quad["origin"]["lng"] + col * gc["COL_SP"]
-    ci = _js_round((approx_lng - gc["LNG_MIN"]) / gc["COL_SP"])
+    ci0 = _js_round((approx_lng - gc["LNG_MIN"]) / gc["COL_SP"])
+
+    def row_in(c: int) -> int:
+        return _js_round((approx_lat - (gc["ODD_OF"] if c % 2 else 0.0) - gc["LAT_MIN"]) / gc["ROW_SP"])
 
     for dc in (0, -1, 1):
-        c = ci + dc
-        is_odd = (c % 2) != 0
-        clng = gc["LNG_MIN"] + c * gc["COL_SP"]
-        ri = _js_round(
-            (approx_lat - (gc["ODD_OF"] if is_odd else 0.0) - gc["LAT_MIN"]) / gc["ROW_SP"]
-        )
+        ci = ci0 + dc
         for dr in (0, -1, 1):
-            clat = (
-                gc["LAT_MIN"]
-                + (ri + dr) * gc["ROW_SP"]
-                + (gc["ODD_OF"] if is_odd else 0.0)
-            )
-            if get_cell_id(clat, clng, city_code=code) == cell_id:
-                return {
-                    "lat": _round_decimals(clat, 6),
-                    "lng": _round_decimals(clng, 6),
-                }
+            ri = row_in(ci) + dr
+            if _cell_at(code, cfg, ci, ri)["cellId"] == cell_id:
+                return (code, cfg, ci, ri, *_lattice_point(gc, ci, ri))
+    return code, cfg, ci0, row_in(ci0), approx_lat, approx_lng
 
-    return {
-        "lat": _round_decimals(approx_lat, 6),
-        "lng": _round_decimals(approx_lng, 6),
-    }
+
+def get_cell_center(cell_id: str | None) -> dict[str, float] | None:
+    """Inverse of get_cell_id: snapped lattice centre {'lat', 'lng'}, or None."""
+    at = _locate_cell(cell_id)
+    if not at:
+        return None
+    return {"lat": _round_decimals(at[4], 6), "lng": _round_decimals(at[5], 6)}
 
 
 def get_cell_polygon(cell_id: str | None) -> list[list[float]] | None:
@@ -304,27 +321,24 @@ def compute_ring_count(radius_meters: float | None) -> int:
 
 
 def get_ring_cells(cell_id: str, k: int = 1) -> list[str]:
-    """Chebyshev (2k+1)x(2k+1) block of cell IDs within the same quadrant."""
-    parsed = _parse_cell_id(cell_id)
-    if not parsed:
+    """Block of cells around cell_id: k columns and k rows each way, across quadrant
+    borders, real cells only, cell_id first. Neighbouring columns sit half a row off,
+    so they reach k and a half rows: the block is the same distance up and down.
+    """
+    at = _locate_cell(cell_id)
+    if not at:
         return [cell_id]
-    prefix, quad_code, row, col = parsed
-    code = get_city_code_from_prefix(prefix)
-    if not code:
-        return [cell_id]
-    cfg = CITY_CONFIGS[code]
-    if not any(q["code"] == quad_code for q in cfg["quadrants"]):
-        return [cell_id]
+    code, cfg, ci, ri = at[:4]
 
-    cell_ids: list[str] = []
-    for dr in range(-k, k + 1):
-        for dc in range(-k, k + 1):
-            r = row + dr
-            c = col + dc
-            if r < 0 or c < 0:
-                continue
-            cell_ids.append(f"{prefix}-{quad_code}-{r:02d}{c:02d}")
-    return cell_ids
+    up = ci % 2
+    cell_ids: dict[str, None] = {cell_id: None}
+    for dc in range(-k, k + 1):
+        rows = range(-k, k + 1) if dc % 2 == 0 else range(up - 1 - k, up + k + 1)
+        for dr in rows:
+            cid = _cell_at(code, cfg, ci + dc, ri + dr)["cellId"]
+            if cid:
+                cell_ids[cid] = None
+    return list(cell_ids)
 
 
 def get_neighbor_cells(
@@ -334,63 +348,32 @@ def get_neighbor_cells(
 ) -> list[str]:
     """Geometric hex neighbors around cell_id, crossing quadrant boundaries cleanly.
 
-    Uses the snapped true cell center (so odd-column offsets are exact).
+    Steps on lattice positions, so cells on a city edge are never lost to rounding.
     Supports rings=0 (center only), rings=1 (center + 6), rings=2 (center + 18).
     Set strip_hyphens=True for legacy Redis key format (e.g. 'BLRNE0412').
     """
     fmt = (lambda s: s.replace("-", "")) if strip_hyphens else (lambda s: s)
-    parsed = _parse_cell_id(cell_id)
-    if not parsed:
+    at = _locate_cell(cell_id)
+    if not at:
         return [fmt(cell_id)] if cell_id else []
-    prefix = parsed[0]
-    code = get_city_code_from_prefix(prefix)
-    if not code:
-        return [fmt(cell_id)]
+    code, cfg, ci, ri = at[:4]
 
-    center = get_cell_center(cell_id)
-    if not center:
-        return [fmt(cell_id)]
-
-    gc = CITY_CONFIGS[code]["grid_constants"]
-    clat, clng = center["lat"], center["lng"]
-    col_sp, row_sp, odd_of = gc["COL_SP"], gc["ROW_SP"], gc["ODD_OF"]
-
-    offsets: list[tuple[float, float]] = []
+    # (column step, row step). A neighbouring column sits half a row higher or lower.
+    up = ci % 2
+    down = up - 1
+    steps: list[tuple[int, int]] = []
     if rings >= 1:
-        offsets.extend([
-            (row_sp, 0.0),
-            (-row_sp, 0.0),
-            (odd_of, col_sp),
-            (-odd_of, col_sp),
-            (odd_of, -col_sp),
-            (-odd_of, -col_sp),
-        ])
+        steps += [(0, 1), (0, -1), (1, up), (1, down), (-1, up), (-1, down)]
     if rings >= 2:
-        row15 = row_sp + odd_of
-        col2 = col_sp * 2.0
-        row2 = row_sp * 2.0
-        offsets.extend([
-            (row2, 0.0),
-            (-row2, 0.0),
-            (0.0, col2),
-            (0.0, -col2),
-            (row15, col_sp),
-            (-row15, col_sp),
-            (row15, -col_sp),
-            (-row15, -col_sp),
-            (row_sp, col2),
-            (-row_sp, col2),
-            (row_sp, -col2),
-            (-row_sp, -col2),
-        ])
+        steps += [
+            (0, 2), (0, -2), (2, 0), (-2, 0),
+            (1, up + 1), (1, down - 1), (-1, up + 1), (-1, down - 1),
+            (2, 1), (2, -1), (-2, 1), (-2, -1),
+        ]
 
-    ordered: list[str] = [fmt(cell_id)]
-    seen: set[str] = {ordered[0]}
-    for dlat, dlng in offsets:
-        res = get_cell(clat + dlat, clng + dlng, city_code=code)
-        if res["status"] == "Success" and res["cellId"]:
-            cid = fmt(res["cellId"])
-            if cid not in seen:
-                seen.add(cid)
-                ordered.append(cid)
-    return ordered
+    ordered: dict[str, None] = {fmt(cell_id): None}
+    for dc, dr in steps:
+        cid = _cell_at(code, cfg, ci + dc, ri + dr)["cellId"]
+        if cid:
+            ordered[fmt(cid)] = None
+    return list(ordered)
