@@ -124,13 +124,13 @@ Keep Python and Node at the **same version** on every release tag.
 
    - **Python wheel** (requires Python 3.12+ with modern `setuptools`, e.g. `C:\AARAMBH\aarambh-backend\Scripts\python.exe`):
      ```cmd
-     C:\AARAMBH\aarambh-backend\Scripts\python.exe -m pip wheel --no-deps --no-build-isolation -w dist python
+     C:\AARAMBH\aarambh-backend\Scripts\python.exe -m pip wheel --no-deps --no-build-isolation -w dist ./python
      ```
      *(Old Python 3.10 `setuptools` produces `UNKNOWN-0.0.0-py3-none-any.whl` — always use Python 3.12+.)*
 
    - **Node tarball** (`npm pack` includes `dist/` + `README.md` + `package.json`):
      ```cmd
-     npm pack node --pack-destination dist
+     npm pack ./node --pack-destination dist
      ```
 
 3. **Run both test suites** (Section 3) and confirm `0` failures and `0` mismatches.

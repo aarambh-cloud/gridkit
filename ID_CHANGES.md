@@ -12,10 +12,10 @@ When one has to change, it is written here with the day it went live, so old row
 | lsp-api-middleware (writes pickup/drop grid of order requests) | |
 | lsp-client-node-js | |
 | lsp-agent-dispatch-manager | |
-| lsp-agent-location-stream | |
+| lsp-agent-location-stream | 19-12-2026 15:28 |
 | lsp-oms-service | |
 | cancel-service-lsp | |
-| ship-client | |
+| ship-client | 19-12-2026 15:32 |
 | utility-apis jobs (own grid copy, still write the old IDs) | not moved |
 
 **What changed:** the strip lat 22.50 to 22.65, lng 88.42 to 88.55 moved from quadrant `NE` to the new quadrant `E`.
