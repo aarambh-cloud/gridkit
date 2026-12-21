@@ -134,7 +134,7 @@ Every function and constant is mirrored 1:1 with identical return shapes, status
 ## Repository Layout
 
 ```text
-gridkit/
+geohive/
 ├── data/
 │   └── cities.json          # Canonical city definitions (edit only this file)
 ├── scripts/

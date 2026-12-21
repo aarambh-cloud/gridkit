@@ -19,8 +19,8 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/aarambh-cloud/gridkit"
-Issues = "https://github.com/aarambh-cloud/gridkit/issues"
+Homepage = "https://github.com/aarambh-cloud/geohive"
+Issues = "https://github.com/aarambh-cloud/geohive/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]

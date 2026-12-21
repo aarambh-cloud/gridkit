@@ -13,12 +13,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/aarambh-cloud/gridkit.git",
+    "url": "git+https://github.com/aarambh-cloud/geohive.git",
     "directory": "node"
   },
-  "homepage": "https://github.com/aarambh-cloud/gridkit#readme",
+  "homepage": "https://github.com/aarambh-cloud/geohive#readme",
   "bugs": {
-    "url": "https://github.com/aarambh-cloud/gridkit/issues"
+    "url": "https://github.com/aarambh-cloud/geohive/issues"
   },
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
