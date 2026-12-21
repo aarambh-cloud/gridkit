@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — renamed to `geohive`
+
+- Published on PyPI and npm as **`geohive`** (the names `gridkit` were already taken on both). Python import is now `import geohive`; Node services can keep importing `gridkit` with `"gridkit": "npm:geohive@0.3.1"`.
+- Same code and same cell IDs as 0.3.0.
+- `release.yml`: a `v*` tag publishes to PyPI + npm via Trusted Publishing.
+
 ## 0.3.0
 
 Cell IDs are unchanged everywhere except Kolkata East.

@@ -1,7 +1,25 @@
 {
-  "name": "gridkit",
-  "version": "0.3.0",
+  "name": "geohive",
+  "version": "0.3.1",
   "description": "Pure hexagonal spatial grid library for city cells, quadrants, rings, and polygons (JS/Python parity).",
+  "keywords": [
+    "hex",
+    "grid",
+    "geospatial",
+    "cells",
+    "logistics",
+    "delivery",
+    "india"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aarambh-cloud/gridkit.git",
+    "directory": "node"
+  },
+  "homepage": "https://github.com/aarambh-cloud/gridkit#readme",
+  "bugs": {
+    "url": "https://github.com/aarambh-cloud/gridkit/issues"
+  },
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
   "types": "./dist/cjs/index.d.ts",
@@ -31,5 +49,9 @@
   "license": "MIT",
   "devDependencies": {
     "typescript": "^5.9.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

@@ -8,7 +8,7 @@ from typing import Any
 
 
 def _load_city_configs() -> dict[str, dict[str, Any]]:
-    data_file = resources.files("gridkit").joinpath("cities.json")
+    data_file = resources.files("geohive").joinpath("cities.json")
     return json.loads(data_file.read_text(encoding="utf-8"))
 
 

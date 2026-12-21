@@ -1,10 +1,12 @@
-# gridkit (Python)
+# geohive (Python)
 
-> Placeholder package name — rename before publishing.
+```bash
+pip install geohive
+```
 
 Pure Python (stdlib only, zero runtime dependencies) hexagonal spatial grid library covering all **11 cities** (`044` Chennai, `080` Bangalore, `040` Hyderabad, `079` Ahmedabad, `020` Pune, `011` Delhi NCR, `022` Mumbai Mega Region, `033` Kolkata, `0836` Hubli-Dharwad, `08232` Mandya, `02692` Anand).
 
-Single source of truth: `../data/cities.json` (synced into `src/gridkit/cities.json` via `python ../scripts/sync_cities.py`).
+Single source of truth: `../data/cities.json` (synced into `src/geohive/cities.json` via `python ../scripts/sync_cities.py`).
 
 ## JS / Python Parity
 

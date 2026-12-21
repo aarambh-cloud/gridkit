@@ -1,13 +1,13 @@
-# gridkit (Node / TypeScript)
+# geohive (Node / TypeScript)
 
-Pure hexagonal spatial grid library for city cells, quadrants, rings, and polygons — zero runtime dependencies, exact 1:1 parity with Python `gridkit`.
+Pure hexagonal spatial grid library for city cells, quadrants, rings, and polygons — zero runtime dependencies, exact 1:1 parity with Python `geohive`.
 
 Ships dual CommonJS + ESM + TypeScript declarations (compatible with TypeScript 4.5+ and Node 16+).
 
-## Install (from GitHub Release)
+## Install
 
 ```bash
-npm install "https://github.com/aarambh-cloud/gridkit/releases/download/v0.3.0/gridkit-0.3.0.tgz"
+npm install geohive
 ```
 
 ## API Parity (Python ↔ Node)

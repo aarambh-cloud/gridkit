@@ -9,7 +9,7 @@ import shutil
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "data" / "cities.json"
 JSON_TARGETS = [
-    ROOT / "python" / "src" / "gridkit" / "cities.json",
+    ROOT / "python" / "src" / "geohive" / "cities.json",
     ROOT / "node" / "src" / "cities.json",
 ]
 TS_DATA_TARGET = ROOT / "node" / "src" / "citiesData.ts"

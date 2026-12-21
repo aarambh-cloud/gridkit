@@ -1,4 +1,4 @@
-# gridkit
+# geohive
 
 Pure hexagonal spatial grid library for city cells, quadrants, rings, and polygons — **zero runtime dependencies** and **exact Python ↔ Node/TypeScript parity** backed by a single canonical `data/cities.json`.
 
@@ -7,63 +7,63 @@ Pure hexagonal spatial grid library for city cells, quadrants, rings, and polygo
 ```mermaid
 flowchart LR
     C["data/cities.json\n(single source of truth)"] --> S["scripts/sync_cities.py"]
-    S --> PY["python/src/gridkit/cities.json"]
+    S --> PY["python/src/geohive/cities.json"]
     S --> NJ["node/src/cities.json"]
     S --> NT["node/src/citiesData.ts"]
-    PY --> WHL["gridkit-x.y.z-py3-none-any.whl\n(Python 3.9+ stdlib)"]
-    NJ --> TGZ["gridkit-x.y.z.tgz\n(Dual CJS + ESM + .d.ts)"]
+    PY --> WHL["geohive-x.y.z-py3-none-any.whl\n(Python 3.9+ stdlib)"]
+    NJ --> TGZ["geohive-x.y.z.tgz\n(Dual CJS + ESM + .d.ts)"]
     NT --> TGZ
 ```
 
-- **Python (`python/`)**: Pure stdlib (`gridkit`). Exact JavaScript `Math.round()` half-up parity.
+- **Python (`python/`)**: Pure stdlib (`geohive`). Exact JavaScript `Math.round()` half-up parity.
 - **Node / TypeScript (`node/`)**: Zero runtime dependencies, dual CommonJS + ESM + `.d.ts` (Node 16+, TypeScript 4.5+).
 - **Data (`data/cities.json`)**: Single source of truth for all 11 cities. **Edit only this file**, then run `scripts/sync_cities.py`.
 - **Cross-language tests**: Both Python and Node suites verify byte-exact data sync and **0 mismatches across 11,000+ coordinates** (including half-step cell boundaries).
 
 ## Install
 
-Current release: **`v0.3.0`**
+Current release: **`v0.3.1`** — published as **`geohive`** on PyPI and npm (formerly `gridkit`; same cell IDs as `v0.3.0`).
 
 ### Python (`pip`)
 
 ```bash
-pip install "gridkit @ https://github.com/aarambh-cloud/gridkit/releases/download/v0.3.0/gridkit-0.3.0-py3-none-any.whl"
-```
-
-Or from the tagged source tarball:
-
-```bash
-pip install "gridkit @ https://github.com/aarambh-cloud/gridkit/archive/refs/tags/v0.3.0.tar.gz#subdirectory=python"
+pip install geohive==0.3.1
 ```
 
 ### Node / TypeScript (`npm`)
 
 ```bash
-npm install "https://github.com/aarambh-cloud/gridkit/releases/download/v0.3.0/gridkit-0.3.0.tgz"
+npm install geohive@0.3.1
 ```
 
-Works out of the box in CommonJS (`require("gridkit")`) and ESM (`import { getCell } from "gridkit"`).
+Works out of the box in CommonJS (`require("geohive")`) and ESM (`import { getCell } from "geohive"`).
+
+Already importing `gridkit` in a Node service? Install it under the old name, no code change:
+
+```json
+"gridkit": "npm:geohive@0.3.1"
+```
 
 ## Quick Usage
 
 ### Python
 
 ```python
-import gridkit
+import geohive
 
-cell = gridkit.get_cell(12.9716, 77.5946)
+cell = geohive.get_cell(12.9716, 77.5946)
 # {'cellId': 'BLR-SE-3311', 'quadrant': 'BLRSE', 'cityCode': '080', 'status': 'Success'}
 
-gridkit.get_cell_id(0, 0)                      # None (null-safe, never raises)
-gridkit.get_city_code(12.9716, 77.5946)        # '080'
-gridkit.get_cell_center("BLR-SE-3311")         # {'lat': 12.969275, 'lng': 77.592774}
-gridkit.get_neighbor_cells("BLR-SE-3311", 2)   # 19 cells (center + ring 1 + ring 2)
+geohive.get_cell_id(0, 0)                      # None (null-safe, never raises)
+geohive.get_city_code(12.9716, 77.5946)        # '080'
+geohive.get_cell_center("BLR-SE-3311")         # {'lat': 12.969275, 'lng': 77.592774}
+geohive.get_neighbor_cells("BLR-SE-3311", 2)   # 19 cells (center + ring 1 + ring 2)
 ```
 
 ### Node / TypeScript
 
 ```ts
-import { getCell, getCellId, getCityCode, getCellCenter, getNeighborCells } from "gridkit";
+import { getCell, getCellId, getCityCode, getCellCenter, getNeighborCells } from "geohive";
 
 const cell = getCell(12.9716, 77.5946);
 // { cellId: 'BLR-SE-3311', quadrant: 'BLRSE', cityCode: '080', status: 'Success' }
@@ -100,7 +100,7 @@ Every function and constant is mirrored 1:1 with identical return shapes, status
 | `get_ring_cells(cell_id, k=1)` | `getRingCells(cellId, k = 1)` | `string[]` (block of real cells, k each way, crosses quadrants) |
 | `get_neighbor_cells(cell_id, rings=2, strip_hyphens=False)` | `getNeighborCells(cellId, rings = 2, stripHyphens = false)` | `string[]` (true hex neighbors, crosses quadrants) |
 
-> **Rule:** Service-specific legacy names (e.g. `getAgentCityCode`, `getCityCodeFromGPS`, `getNeighboringCells`, `trueCityCode`) belong in a thin local shim inside the consuming service — never inside `gridkit`.
+> **Rule:** Service-specific legacy names (e.g. `getAgentCityCode`, `getCityCodeFromGPS`, `getNeighboringCells`, `trueCityCode`) belong in a thin local shim inside the consuming service — never inside `geohive`.
 
 ## Configured Cities (11)
 
@@ -141,7 +141,7 @@ gridkit/
 │   └── sync_cities.py       # Copies data/cities.json -> python/ + node/
 ├── python/
 │   ├── pyproject.toml
-│   ├── src/gridkit/         # Python package (config.py, grid.py, cities.json)
+│   ├── src/geohive/         # Python package (config.py, grid.py, cities.json)
 │   └── tests/               # Unit + JS parity tests
 ├── node/
 │   ├── package.json

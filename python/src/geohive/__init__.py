@@ -1,4 +1,4 @@
-"""Pure hexagonal spatial grid library (placeholder name: gridkit)."""
+"""geohive: pure hexagonal spatial grid library."""
 
 from .config import CITY_CONFIGS, get_city_code_from_prefix, get_city_config, list_cities
 from .grid import (
@@ -39,4 +39,4 @@ __all__ = [
     "get_neighbor_cells",
 ]
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"

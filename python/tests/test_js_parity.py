@@ -5,8 +5,8 @@ import shutil
 import subprocess
 import unittest
 
-import gridkit
-from gridkit.grid import _js_round
+import geohive
+from geohive.grid import _js_round
 
 
 JS_HARNESS = r"""
@@ -75,7 +75,7 @@ class TestJsParity(unittest.TestCase):
         points = []
 
         # Random points + exact midpoints/edges across all 11 cities
-        for code, cfg in gridkit.CITY_CONFIGS.items():
+        for code, cfg in geohive.CITY_CONFIGS.items():
             gc = cfg["grid_constants"]
             for _ in range(900):
                 lat = rng.uniform(gc["LAT_MIN"], gc["LAT_MAX"])
@@ -99,7 +99,7 @@ class TestJsParity(unittest.TestCase):
             round_inputs.append(rng.uniform(-50, 50))
 
         payload = json.dumps({
-            "cities": gridkit.CITY_CONFIGS,
+            "cities": geohive.CITY_CONFIGS,
             "points": points,
             "roundInputs": round_inputs,
         })
@@ -117,7 +117,7 @@ class TestJsParity(unittest.TestCase):
 
         mismatches = 0
         for (lat, lng), js_cell in zip(points, js_out["cells"]):
-            py_cell = gridkit.get_cell(lat, lng)
+            py_cell = geohive.get_cell(lat, lng)
             if (
                 py_cell["cellId"] != js_cell["cellId"]
                 or py_cell["cityCode"] != js_cell["cityCode"]
@@ -127,7 +127,7 @@ class TestJsParity(unittest.TestCase):
         self.assertEqual(mismatches, 0, f"{mismatches} cell mismatches across {len(points)} points")
 
     def test_bundled_cities_match_canonical_file(self):
-        cities_path = pathlib.Path(gridkit.__file__).parent / "cities.json"
+        cities_path = pathlib.Path(geohive.__file__).parent / "cities.json"
         canonical_path = pathlib.Path(__file__).resolve().parents[2] / "data" / "cities.json"
         self.assertEqual(cities_path.read_text(encoding="utf-8"), canonical_path.read_text(encoding="utf-8"))
 
